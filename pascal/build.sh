@@ -16,7 +16,7 @@ fi
 if [ "$#" -ge 1 ]; then
   fpc sparce.pas "$@"
 else
-  fpc sparce.pas
+  fpc -O3 sparce.pas
 fi
 
 # Do post-build clean up of build artifacts

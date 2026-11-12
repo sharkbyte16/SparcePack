@@ -15,22 +15,15 @@ spinner :: proc() {
     idx = (idx+1) %% 4
 }
 
+@(private="file") last_pct : i64 = -1
+
 pct_progress :: proc(i, tot : i64) {
-    pct := 100*i / tot
-    // workaround for zero padding quick of Odin
-    if pct == 100 {        
-    } else if pct < 10 {
-        fmt.print("  ")        
-    } else {
-        fmt.print(" ")        
-    }
-    // workaround for space inserts when combined in single print statement
-    fmt.print(pct) 
-    fmt.print("%")
-    fmt.print(rune(8))
-    fmt.print(rune(8))
-    fmt.print(rune(8))
-    fmt.print(rune(8))
+    pct := tot > 0 ? 100*i/tot : 100
+    if pct == last_pct do return
+    last_pct = pct
+    buf: [8]u8
+    s := fmt.bprintf(buf[:], "%3d%%\b\b\b\b", pct)
+    os.write_string(os.stdout, s)
 }
 
 extract_file_ext :: proc(filename : string) -> (basename : string, ext : string) {

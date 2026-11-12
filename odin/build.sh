@@ -6,5 +6,5 @@ if [ -f ./sparce ]; then
   rm -f ./sparce
 fi
 
-odin build . -o:speed -no-bounds-check -out:sparce
+odin build . -o:speed -no-bounds-check -out:sparce -disable-assert -microarch:native
 
