@@ -37,7 +37,7 @@ unit SppUnit;
 interface
 
 uses
-    Classes, SysUtils, getopts, Math, md5, crc,
+    Classes, SysUtils, getopts, Math, hash,
     Consts, Options, Misc;
 
 type
