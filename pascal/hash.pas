@@ -314,8 +314,8 @@ end;
 // Original version
 procedure MD5Transform(var Context: TMD5Context; Buffer: Pointer);
 
-{$push}
-{$r-,q-}
+{$push}  // store compiler settings
+{$r-,q-} // turn off range and overflow checking
 
   procedure R1(var a: Cardinal; b,c,d,x: Cardinal; s: Byte; ac: Cardinal);
   // F(x,y,z) = (x and y) or ((not x) and z)
@@ -341,7 +341,7 @@ procedure MD5Transform(var Context: TMD5Context; Buffer: Pointer);
     a := b + roldword(dword(a + {I(b,c,d)}(c xor (b or (not d))) + x + ac), s);
   end;
 
-{$pop}
+{$pop} // restore compiler settings
 
 var
   a, b, c, d: Cardinal;
@@ -549,7 +549,8 @@ begin
   MD5Init(Context);
 
   Assign(F, Filename);
-  {$push}{$i-}
+  {$push}
+  {$i-} // IO checking off
   ofm := FileMode;
   FileMode := 0;
   Reset(F, 1);
@@ -588,7 +589,7 @@ var
   B: array[0..3] of Cardinal absolute Digest2;
 begin
 {$push}
-{$B+}
+{$B+} // complete boolean eval off
   Result := (A[0] = B[0]) and (A[1] = B[1]) and (A[2] = B[2]) and (A[3] = B[3]);
 {$pop}
 end;
