@@ -38,7 +38,8 @@ import "core:strconv"
 import "core:fmt"
 import "core:mem"
 import "core:hash"
-import "core:crypto/legacy/md5"
+// import "core:crypto/legacy/md5"
+import "md5"
 
 Header :: struct #packed {
     magic       : [len(PACKMAGIC)]u8,
