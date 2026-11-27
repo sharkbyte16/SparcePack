@@ -11,6 +11,7 @@ AppOptions :: struct {
     output_file : string,
     force_overwrite : bool, 
     check_packed : bool,
+    no_hash : bool,
     verbose : bool,
     help: bool,
     action : string,         // pack | unpack
@@ -27,6 +28,7 @@ usage :: proc() {
     fmt.println("       -o, --outfile <FILE>            Write output to FILE")
     fmt.println("       -b, --blocksize <SIZE>          Use blocks of SIZE bytes for packing")
     fmt.println("       -f, --force                     Overwrite an existing output file")
+    fmt.println("       -n, --no_hash                   Omit hashing. Faster, no check possible!")
     fmt.println("       -c, --check                     Validate that packed file unpacks to original")
     fmt.println("       -v, --verbose                   Print additional information")
     fmt.println("       -h, --help                      Show this help message and exit")
@@ -39,6 +41,7 @@ parse_opts :: proc(app_opts: ^AppOptions) -> string {
     app_opts.output_file = ""
     app_opts.force_overwrite = false
     app_opts.check_packed = false
+    app_opts.no_hash = false
     app_opts.verbose = false
     app_opts.help = false
     app_opts.action = "pack"
@@ -78,6 +81,7 @@ parse_opts :: proc(app_opts: ^AppOptions) -> string {
     append(&flags, flag{"-c", "--check"  , false})
     append(&flags, flag{"-v", "--verbose", false})
     append(&flags, flag{"-h", "--help", false})
+    append(&flags, flag{"-n", "--no_hash"  , false})
 
     // array of the args
     args := make([dynamic]string)
@@ -210,11 +214,12 @@ parse_opts :: proc(app_opts: ^AppOptions) -> string {
         app_opts.blocksize = ival
     }    
 
-    // -f -c -v -h
+    // -f -c -v -h -n
     app_opts.force_overwrite = flags[0].present
     app_opts.check_packed    = flags[1].present
     app_opts.verbose         = flags[2].present
     app_opts.help            = flags[3].present
+    app_opts.no_hash         = flags[4].present
 
     // input filename
     app_opts.input_file = pos_args[0]
@@ -258,8 +263,13 @@ get_options :: proc() -> AppOptions {
         }
         
         if opts.check_packed {
-            fmt.println("Note: -c only applies when packing; ignored for unpacking.")
+            fmt.println("Note: --check only applies when packing; ignored for unpacking")
         }
+
+        if opts.no_hash {
+            fmt.println("Note: --no_hash only applies when packing; ignored for unpacking")
+        }
+
     } else {
         // We are packing
         opts.action = "pack"
@@ -273,6 +283,11 @@ get_options :: proc() -> AppOptions {
             if strings.to_lower(out_ext) != PACKEXT {
                 opts.output_file = fmt.tprintf("%s%s", opts.output_file, PACKEXT)
             }
+        }
+
+        if (opts.no_hash) && (opts.check_packed) {
+            fmt.println("Note: --no-hash diables --check")
+            opts.check_packed = false
         }
     }
 

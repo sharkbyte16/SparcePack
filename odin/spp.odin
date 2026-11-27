@@ -173,7 +173,9 @@ spp_pack :: proc(sp : ^SparsePacker) {
     check_fatal_io_err(err, "write")
 
     md5_context: md5.Context
-    md5.init(&md5_context)
+    if sp.app_options.no_hash == false {
+        md5.init(&md5_context)
+    }
     
     // Just to be sure the file is reset
     os.seek(sp.fs_in, 0, .Start)
@@ -189,7 +191,9 @@ spp_pack :: proc(sp : ^SparsePacker) {
             os.exit(1)
         }
 
-        md5.update(&md5_context, sp.buff[:nr_bytes_read])
+        if sp.app_options.no_hash == false {
+            md5.update(&md5_context, sp.buff[:nr_bytes_read])
+        }
 
         if is_zero_block(sp.buff) {
             sparce = 1
@@ -215,7 +219,9 @@ spp_pack :: proc(sp : ^SparsePacker) {
     nr_bytes_read, err = os.read(sp.fs_in, sp.buff[:])
     check_fatal_io_err(err, "read")
 
-    md5.update(&md5_context, sp.buff[:nr_bytes_read])
+    if sp.app_options.no_hash == false {
+        md5.update(&md5_context, sp.buff[:nr_bytes_read])
+    }
 
     if nr_bytes_read > 0 {
 
@@ -234,10 +240,14 @@ spp_pack :: proc(sp : ^SparsePacker) {
 
     }
 
-    // done writing out --> update hash in header --> overwrite header in file
-    hash : MD5_digest
-    md5.final(&md5_context, hash[:])
-    sp.header.md5_hash = hash
+    // done writing out
+
+    // update hash in header if not no_hash --> overwrite header in file
+    if sp.app_options.no_hash == false {
+        hash : MD5_digest
+        md5.final(&md5_context, hash[:])
+        sp.header.md5_hash = hash
+    }
 
     os.seek(sp.fs_out, 0, .Start)
 
@@ -325,7 +335,10 @@ probe_unpack_infile :: proc(sp : ^SparsePacker) {
     if sp.header.blocksize > MAXBLKSIZE || sp.header.blocksize < MINBLKSIZE do header_error = true
     if sp.header.org_size != i64(sp.header.blocksize)*(sp.header.nr_blocks-1) + i64(sp.header.last_block) do header_error = true
     if (i64(sp.header.blocksize) > sp.header.org_size) && (i64(sp.header.last_block) != sp.header.org_size) do header_error = true
-    if check_hash(sp.header.md5_hash, dummy_md5_hash()) do header_error = true
+    if check_hash(sp.header.md5_hash, dummy_md5_hash()) {
+        fmt.printfln("%s was packed without hash data, cannot validate unpacked file.", infilename)
+    }
+
 
     if header_error {
         fmt.eprintln("Error: Corrupt file header.")
@@ -341,68 +354,77 @@ spp_unpack :: proc(sp : ^SparsePacker, no_write : bool) {
     block_data_size : int;
     block_nr : i64 = 0
 
-        if sp.app_options.verbose {
-            if no_write {
-                fmt.printf("* Running check on: %s: ", sp.app_options.input_file)
-            } else {
-                fmt.printf("* Unpacking: %s: ", sp.app_options.input_file)
-            }
+    if sp.app_options.verbose {
+        if no_write {
+            fmt.printf("* Running check on: %s: ", sp.app_options.input_file)
+        } else {
+            fmt.printf("* Unpacking: %s: ", sp.app_options.input_file)
+        }
+    }
+
+    no_hash := check_hash(sp.header.md5_hash, dummy_md5_hash())
+
+    md5_context: md5.Context
+    if no_hash == false {
+        md5.init(&md5_context)
+    }
+
+    for {
+        sparce : u8
+        nr_bytes_read, err := read_struct(sp.fs_in, &sparce)
+
+        if nr_bytes_read == 0 {
+            fmt.eprintfln("Error unpacking -- file truncated file during reading", sp.app_options.input_file)
+            os.exit(1)
         }
 
-        md5_context: md5.Context
-        md5.init(&md5_context)
+        // The last block may be shorter than BlockSize; every other block is full-size.
+        if block_nr == sp.header.nr_blocks - 1 {
+            block_data_size = int(sp.header.last_block)
+        } else {
+            block_data_size = int(sp.header.blocksize)
+        }
 
-        for {
-            sparce : u8
-            nr_bytes_read, err := read_struct(sp.fs_in, &sparce)
-
+        if sparce == 0 {
+            // write non-sparce block
+            nr_bytes_read, err = os.read(sp.fs_in, sp.buff[:])
             if nr_bytes_read == 0 {
-                fmt.eprintfln("Error unpacking -- file truncated file during reading", sp.app_options.input_file)
-                os.exit(1)
-            }
-
-            // The last block may be shorter than BlockSize; every other block is full-size.
-            if block_nr == sp.header.nr_blocks - 1 {
-                block_data_size = int(sp.header.last_block)
-            } else {
-                block_data_size = int(sp.header.blocksize)
-            }
-
-            if sparce == 0 {
-                // write non-sparce block
-                nr_bytes_read, err = os.read(sp.fs_in, sp.buff[:])
-                if nr_bytes_read == 0 {
-                    break
-                }
-                if no_write == false {
-                    _, err = os.write(sp.fs_out, sp.buff[:nr_bytes_read])
-                    check_fatal_io_err(err, "write")
-                }
-                md5.update(&md5_context, sp.buff[:nr_bytes_read])
-
-            } else {
-                // write sparce block, using the correct size for the last block
-                if no_write == false {
-                    _, err = os.write(sp.fs_out, sp.zerobuff[:block_data_size])
-                    check_fatal_io_err(err, "write")
-                }
-                md5.update(&md5_context, sp.zerobuff[:block_data_size])
-            }
-
-            block_nr += 1
-
-            if sp.app_options.verbose {
-                pct_progress(block_nr, sp.header.nr_blocks)
-            }
-
-            if block_nr == sp.header.nr_blocks {
                 break
             }
+            if no_write == false {
+                _, err = os.write(sp.fs_out, sp.buff[:nr_bytes_read])
+                check_fatal_io_err(err, "write")
+            }
+            if no_hash == false {
+                md5.update(&md5_context, sp.buff[:nr_bytes_read])
+            }
+
+        } else {
+            // write sparce block, using the correct size for the last block
+            if no_write == false {
+                _, err = os.write(sp.fs_out, sp.zerobuff[:block_data_size])
+                check_fatal_io_err(err, "write")
+            }
+            if no_hash == false {
+                md5.update(&md5_context, sp.zerobuff[:block_data_size])
+            }
         }
 
+        block_nr += 1
 
-        if sp.app_options.verbose do fmt.println()
+        if sp.app_options.verbose {
+            pct_progress(block_nr, sp.header.nr_blocks)
+        }
 
+        if block_nr == sp.header.nr_blocks {
+            break
+        }
+    }
+
+
+    if sp.app_options.verbose do fmt.println()
+
+    if no_hash == false {
         hash : MD5_digest
         md5.final(&md5_context, hash[:])
 
@@ -417,5 +439,6 @@ spp_unpack :: proc(sp : ^SparsePacker, no_write : bool) {
             fmt.printfln("!!! Error unpacking %s. Original content not recovered !!!", sp.app_options.output_file)
             os.exit(1)
         }
+    }
 
 }

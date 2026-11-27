@@ -11,12 +11,16 @@ Features
 Usage
 -----
 ```
-sparce infile [-o outfile] [-b blocksize] [-f] [-c] [-v]
-	-o : output filename
-	-f : force overwite existing outfile
-	-b : block size in bytes for packing
-	-c : check packed file unpacks to original
-	-v : verbose
+sparce [options] <inputfile> [options]
+
+Options:
+       -o, --outfile <FILE>            Write output to FILE
+       -b, --blocksize <SIZE>          Use blocks of SIZE bytes for packing
+       -f, --force                     Overwrite an existing output file
+       -n, --no_hash                   Omit hashing. Faster, no check possible!
+       -c, --check                     Validate that packed file unpacks to original
+       -v, --verbose                   Print additional information
+       -h, --help                      Show this help message and exit
 ```
 
 Warning alpha stage
@@ -26,5 +30,5 @@ This is a new tool, still in alpha stage. Data integrity not guaranteed and file
 
 Build
 -----
-Two source versions of SparcePack are available, both for Linux x86_64. The version in `\pascal` is written for FreePascal 3.2+. The version in `\odin` is witten for Odin 2026-09. To build run the `build.sh` script.
+SparcePack is witten for Odin. To build run the `build.sh` script.
 
